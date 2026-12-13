@@ -15,8 +15,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Sends each player the world seed in chat when they join.
  *
- * Runs on the server side, so it works in singleplayer (the built-in server)
- * and on any dedicated or LAN server that has the mod installed.
+ * This half runs on the server side, so it works in singleplayer (the built-in server)
+ * and on any dedicated or LAN server that has the mod installed. On servers without
+ * the mod, the client half (SeedRevealClient) works the seed out instead.
  */
 public class SeedReveal implements ModInitializer {
     public static final String MOD_ID = "seedreveal";
@@ -30,17 +31,18 @@ public class SeedReveal implements ModInitializer {
     }
 
     private static void tellSeed(ServerPlayer player, MinecraftServer server) {
-        long seed = server.overworld().getSeed();
-        String seedText = Long.toString(seed);
+        player.sendSystemMessage(Component.literal("This world's seed is ")
+                .withStyle(ChatFormatting.GRAY)
+                .append(seedButton(server.overworld().getSeed())));
+    }
 
-        MutableComponent seedButton = Component.literal("[" + seedText + "]")
+    /** A green "[seed]" chat button that copies the seed when clicked. */
+    public static MutableComponent seedButton(long seed) {
+        String seedText = Long.toString(seed);
+        return Component.literal("[" + seedText + "]")
                 .withStyle(style -> style
                         .withColor(ChatFormatting.GREEN)
                         .withClickEvent(new ClickEvent.CopyToClipboard(seedText))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to copy the seed"))));
-
-        player.sendSystemMessage(Component.literal("This world's seed is ")
-                .withStyle(ChatFormatting.GRAY)
-                .append(seedButton));
     }
 }

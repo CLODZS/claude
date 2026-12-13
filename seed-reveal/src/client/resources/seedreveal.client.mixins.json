@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.seedreveal.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["BiomeManagerAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

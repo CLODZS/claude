@@ -3,13 +3,17 @@
   "id": "seedreveal",
   "version": "${version}",
   "name": "Seed Reveal",
-  "description": "Tells every player the world seed when they join. Click the seed in chat to copy it.",
+  "description": "Tells you the world seed. In singleplayer, LAN and servers with the mod: as soon as you join. On other servers: worked out from the structures you explore.",
   "authors": ["clodzs"],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.seedreveal.SeedReveal"]
+    "main": ["com.seedreveal.SeedReveal"],
+    "client": ["com.seedreveal.client.SeedRevealClient"]
   },
+  "mixins": [
+    {"config": "seedreveal.client.mixins.json", "environment": "client"}
+  ],
   "depends": {
     "fabricloader": ">=0.20.0",
     "minecraft": "~26.2",
