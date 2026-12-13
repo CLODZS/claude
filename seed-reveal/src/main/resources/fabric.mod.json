@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "seedreveal",
+  "version": "${version}",
+  "name": "Seed Reveal",
+  "description": "Tells every player the world seed when they join. Click the seed in chat to copy it.",
+  "authors": ["clodzs"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.seedreveal.SeedReveal"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
