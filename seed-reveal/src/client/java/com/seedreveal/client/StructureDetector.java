@@ -2,6 +2,7 @@ package com.seedreveal.client;
 
 import com.seedreveal.crack.Observation;
 import com.seedreveal.crack.StructureType;
+import com.seedreveal.detect.ShipwreckMatcher;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -17,7 +18,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 /**
  * Recognises structures in a freshly loaded chunk and works out which chunk each one
  * started in. Every structure used here is built from the north-west corner of its
- * start chunk (see SinglePieceStructure / SwampHutStructure in Minecraft 26.2).
+ * start chunk (see SinglePieceStructure, SwampHutStructure and ShipwreckStructure in
+ * Minecraft 26.2).
  */
 final class StructureDetector {
     private static final Block BLUE = Blocks.DYED_TERRACOTTA.blue();
@@ -37,7 +39,12 @@ final class StructureDetector {
     private StructureDetector() {
     }
 
-    static List<Observation> detect(ClientLevel level, LevelChunk chunk) {
+    /**
+     * Looks for structures in a chunk. Chests that might belong to a shipwreck whose other
+     * chunks haven't loaded yet are added to {@code undecidedChests} so they can be tried
+     * again later with {@link #checkShipwreckChest}.
+     */
+    static List<Observation> detect(ClientLevel level, LevelChunk chunk, List<BlockPos> undecidedChests) {
         List<Observation> found = new ArrayList<>();
         ChunkPos pos = chunk.getPos();
         LevelChunkSection[] sections = chunk.getSections();
@@ -54,6 +61,9 @@ final class StructureDetector {
             }
             if (section.maybeHas(JUNGLE_OR_HUT_MARKER)) {
                 maybeJungleOrHut = true;
+            }
+            if (section.maybeHas(state -> state.is(Blocks.CHEST))) {
+                findShipwrecks(level, pos, section, (minSectionY + i) << 4, found, undecidedChests);
             }
         }
 
@@ -109,6 +119,39 @@ final class StructureDetector {
             }
         }
         return matches >= PATTERN_MATCHES_NEEDED;
+    }
+
+    private static void findShipwrecks(ClientLevel level, ChunkPos pos, LevelChunkSection section, int baseY,
+                                       List<Observation> found, List<BlockPos> undecidedChests) {
+        for (int y = 0; y < 16; y++) {
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    if (section.getBlockState(x, y, z).is(Blocks.CHEST)) {
+                        BlockPos chest = new BlockPos(pos.getMinBlockX() + x, baseY + y, pos.getMinBlockZ() + z);
+                        ShipwreckMatcher.Match m = checkShipwreckChest(level, chest);
+                        if (m.outcome() == ShipwreckMatcher.Outcome.FOUND) {
+                            found.add(new Observation(StructureType.SHIPWRECK, m.chunkX(), m.chunkZ()));
+                        } else if (m.outcome() == ShipwreckMatcher.Outcome.NEED_MORE_CHUNKS) {
+                            undecidedChests.add(chest);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static ShipwreckMatcher.Match checkShipwreckChest(ClientLevel level, BlockPos chest) {
+        return ShipwreckMatcher.match(new ShipwreckMatcher.World() {
+            @Override
+            public boolean isLoaded(int chunkX, int chunkZ) {
+                return level.hasChunk(chunkX, chunkZ);
+            }
+
+            @Override
+            public Block getBlock(BlockPos p) {
+                return level.getBlockState(p).getBlock();
+            }
+        }, chest);
     }
 
     /** Jungle temples (12x15) and swamp huts (7x9) fit entirely inside their start chunk. */

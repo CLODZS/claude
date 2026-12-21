@@ -87,6 +87,20 @@ class SeedCrackerTest {
     }
 
     @Test
+    void cracksFromShipwrecksOnly() {
+        Random random = new Random(6);
+        long seed = random.nextLong();
+        List<Observation> obs = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            obs.add(place(seed, StructureType.SHIPWRECK, random.nextInt(40) - 20, random.nextInt(40) - 20));
+        }
+        long start = System.nanoTime();
+        SeedCracker.Result result = SeedCracker.crack(obs, BiomeManager.obfuscateSeed(seed));
+        System.out.printf("6 shipwrecks: %d candidates, %.1f s%n", result.structureSeeds().size(), (System.nanoTime() - start) / 1e9);
+        assertEquals(List.of(seed), result.worldSeeds());
+    }
+
+    @Test
     void wrongDataFindsNothing() {
         Random random = new Random(5);
         long seed = random.nextLong();

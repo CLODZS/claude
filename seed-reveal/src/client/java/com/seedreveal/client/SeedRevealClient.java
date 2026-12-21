@@ -4,7 +4,10 @@ import com.seedreveal.SeedReveal;
 import com.seedreveal.client.mixin.BiomeManagerAccessor;
 import com.seedreveal.crack.Observation;
 import com.seedreveal.crack.SeedCracker;
+import com.seedreveal.crack.StructureType;
+import com.seedreveal.detect.ShipwreckMatcher;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +20,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.Level;
@@ -37,6 +41,9 @@ public class SeedRevealClient implements ClientModInitializer {
             new ForkJoinPool(Math.max(1, Runtime.getRuntime().availableProcessors() - 1));
 
     private final Set<Observation> observations = new LinkedHashSet<>();
+    /** Chests that may be in a shipwreck that hasn't fully loaded yet. */
+    private final Set<BlockPos> undecidedChests = new LinkedHashSet<>();
+    private static final int MAX_UNDECIDED_CHESTS = 256;
     private boolean active;
     private Long hashedSeed;
     private boolean cracking;
@@ -54,6 +61,12 @@ public class SeedRevealClient implements ClientModInitializer {
         });
         ClientChunkEvents.CHUNK_LOAD.register(this::onChunkLoad);
         registerCommands();
+        int templates = ShipwreckMatcher.templates().size();
+        if (templates == 0) {
+            SeedReveal.LOGGER.warn("Couldn't read the shipwreck templates from the game; shipwrecks won't be detected");
+        } else {
+            SeedReveal.LOGGER.info("Loaded {} shipwreck templates for seed cracking", templates);
+        }
     }
 
     private void onJoin(Minecraft client) {
@@ -62,7 +75,7 @@ public class SeedRevealClient implements ClientModInitializer {
         // and the server half of this mod already tells you.
         active = !client.hasSingleplayerServer();
         if (active) {
-            say(client, Component.literal("This server doesn't share its seed. Explore and I'll work it out from desert pyramids, jungle temples and swamp huts ("
+            say(client, Component.literal("This server doesn't share its seed. Explore and I'll work it out from desert pyramids, jungle temples, swamp huts and shipwrecks ("
                     + AUTO_CRACK_AT + " needed). Type /seedcrack for progress.").withStyle(ChatFormatting.GRAY));
         }
     }
@@ -70,6 +83,7 @@ public class SeedRevealClient implements ClientModInitializer {
     private void reset() {
         session++;
         observations.clear();
+        undecidedChests.clear();
         hashedSeed = null;
         cracking = false;
         nextAutoCrack = AUTO_CRACK_AT;
@@ -82,7 +96,17 @@ public class SeedRevealClient implements ClientModInitializer {
         }
         hashedSeed = ((BiomeManagerAccessor) level.getBiomeManager()).seedreveal$getBiomeZoomSeed();
 
-        for (Observation o : StructureDetector.detect(level, chunk)) {
+        List<Observation> found = new ArrayList<>(recheckUndecidedChests(level, chunk.getPos().x(), chunk.getPos().z()));
+        List<BlockPos> undecided = new ArrayList<>();
+        found.addAll(StructureDetector.detect(level, chunk, undecided));
+        for (BlockPos chest : undecided) {
+            if (undecidedChests.size() >= MAX_UNDECIDED_CHESTS) {
+                undecidedChests.remove(undecidedChests.iterator().next());
+            }
+            undecidedChests.add(chest);
+        }
+
+        for (Observation o : found) {
             if (o.isPossible() && observations.add(o)) {
                 Minecraft client = Minecraft.getInstance();
                 say(client, Component.literal("Found a " + o.type().displayName + " (" + observations.size() + "/" + nextAutoCrack + ")")
@@ -92,6 +116,27 @@ public class SeedRevealClient implements ClientModInitializer {
                 }
             }
         }
+    }
+
+    /** A newly loaded chunk may complete a shipwreck that an earlier chest belonged to. */
+    private List<Observation> recheckUndecidedChests(ClientLevel level, int chunkX, int chunkZ) {
+        List<Observation> found = new ArrayList<>();
+        Iterator<BlockPos> it = undecidedChests.iterator();
+        while (it.hasNext()) {
+            BlockPos chest = it.next();
+            // Shipwrecks are at most 28 blocks long, so only chunks this close can matter.
+            if (Math.abs((chest.getX() >> 4) - chunkX) > 2 || Math.abs((chest.getZ() >> 4) - chunkZ) > 2) {
+                continue;
+            }
+            ShipwreckMatcher.Match m = StructureDetector.checkShipwreckChest(level, chest);
+            if (m.outcome() != ShipwreckMatcher.Outcome.NEED_MORE_CHUNKS) {
+                it.remove();
+            }
+            if (m.outcome() == ShipwreckMatcher.Outcome.FOUND) {
+                found.add(new Observation(StructureType.SHIPWRECK, m.chunkX(), m.chunkZ()));
+            }
+        }
+        return found;
     }
 
     private void startCrack(Minecraft client) {

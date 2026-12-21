@@ -10,7 +10,8 @@ package com.seedreveal.crack;
 public enum StructureType {
     DESERT_PYRAMID("desert pyramid", 32, 8, 14357617),
     JUNGLE_TEMPLE("jungle temple", 32, 8, 14357619),
-    SWAMP_HUT("swamp hut", 32, 8, 14357620);
+    SWAMP_HUT("swamp hut", 32, 8, 14357620),
+    SHIPWRECK("shipwreck", 24, 4, 165745295);
 
     public final String displayName;
     public final int spacing;
