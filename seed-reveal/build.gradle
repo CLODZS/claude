@@ -29,6 +29,10 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    maxHeapSize = "3g"
+    if (project.hasProperty("limit")) { systemProperty "limit", project.property("limit") }
+    // One-off seed-search tools; run with -PrunScratch --tests '*BiomeFilterRun*'.
+    if (!project.hasProperty("runScratch")) { exclude "**/scratch/**" }
     testLogging { events "passed", "failed"; exceptionFormat "full" }
 }
 
