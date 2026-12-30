@@ -15,7 +15,8 @@ public final class Snake extends Game {
     private final ArrayDeque<Dir> turns = new ArrayDeque<>();
     private Dir dir = Dir.UP;
     private int[] food = {7, 5};
-    private double wait;
+    private double wait, step = 0.16;
+    private int[] tail = {7, 18};
 
     public Snake() {
         super("snake", "Snake");
@@ -33,6 +34,7 @@ public final class Snake extends Game {
         turns.clear();
         dir = Dir.UP;
         wait = 0.2;
+        tail = new int[]{7, 18};
         placeFood();
     }
 
@@ -57,7 +59,8 @@ public final class Snake extends Game {
     protected void tick(double dt) {
         wait -= dt;
         if (wait > 0) return;
-        wait += Math.max(0.07, 0.16 - score * 0.002);
+        step = Math.max(0.07, 0.16 - score * 0.002);
+        wait += step;
         if (!turns.isEmpty()) dir = turns.poll();
         int nx = body.get(0)[0] + dir.dx, ny = body.get(0)[1] + dir.dy;
         boolean ate = nx == food[0] && ny == food[1];
@@ -68,9 +71,10 @@ public final class Snake extends Game {
         }
         body.add(0, new int[]{nx, ny});
         if (!ate) {
-            body.remove(body.size() - 1);
+            tail = body.remove(body.size() - 1);
             return;
         }
+        tail = body.get(body.size() - 1);
         score++;
         phone.sound(Host.Sound.COIN, 1);
         if (body.size() == COLS * ROWS) over();
@@ -79,27 +83,51 @@ public final class Snake extends Game {
 
     @Override
     protected void scene(Gfx g) {
-        g.rect(-3, -3, Phone.SW + 6, Phone.SH + 6, 0x20301C);
+        g.vgrad(-3, -3, Phone.SW + 6, Phone.SH + 6, 0, 0x2B4424, 0x111C0F);
         g.text("Score " + score, X + 4, 76, 20, Gfx.BOLD, Theme.TEXT);
         g.right("Best " + Math.max(score, phone.store.best(id)), X + COLS * C - 4, 76, 14, Gfx.SEMI, 0xB9D3A9);
-        for (int y = 0; y < ROWS; y++) for (int x = 0; x < COLS; x++) {
-            g.rect(X + x * C, Y + y * C, C, C, (x + y) % 2 == 0 ? 0x7DB954 : 0x74B04B);
-        }
+        double w = COLS * C, h = ROWS * C;
+        g.shadow(X, Y + 4, w, h, 10, 20, 0.5);
+        g.rrect(X - 5, Y - 5, w + 10, h + 10, 12, 0x3F6B2C);
+        g.vgrad(X, Y, w, h, 7, 0x9AD663, 0x74B848);
+        for (int y = 0; y < ROWS; y++) for (int x = y % 2; x < COLS; x += 2) g.rect(X + x * C, Y + y * C, C, C, Gfx.alpha(0xFFFFFF, 0.09));
         if (state == State.READY) return;
-        double fx = X + food[0] * C, fy = Y + food[1] * C;
-        g.rrect(fx + 3, fy + 5, C - 6, C - 7, 4, 0xE02B2B);
-        g.rect(fx + 5, fy + 7, 4, 4, 0xFF8080);
-        g.rect(fx + C / 2 - 1, fy + 1, 2.5, 5, 0x5A3A22);
-        for (int i = body.size() - 1; i >= 0; i--) {
-            int[] b = body.get(i);
-            double bx = X + b[0] * C, by = Y + b[1] * C;
-            g.rrect(bx + 0.5, by + 0.5, C - 1, C - 1, 5, i == 0 ? 0x2F55D4 : i % 2 == 0 ? 0x4B72F0 : 0x4468E3);
-            if (i > 0) continue;
-            double cx = bx + C / 2 + dir.dx * 4, cy = by + C / 2 + dir.dy * 4;
-            for (int s = -1; s <= 1; s += 2) {
-                g.circle(cx + dir.dy * 5 * s, cy + dir.dx * 5 * s, 3.4, 0xFFFFFF);
-                g.circle(cx + dir.dy * 5 * s + dir.dx, cy + dir.dx * 5 * s + dir.dy, 1.8, 0x101828);
-            }
+        double pulse = 1 + 0.06 * Math.sin(System.nanoTime() / 1.6e8);
+        double fx = X + (food[0] + 0.5) * C, fy = Y + (food[1] + 0.5) * C, r = 8 * pulse;
+        g.oval(fx, fy + 8, 7, 2.6, 0x38000000);
+        g.ball(fx, fy + 1, r, 0xE8262B);
+        g.line(fx, fy - r + 2, fx + 1.5, fy - r - 2.5, 2, 0x5A3A22);
+        g.poly(0x3FA84A, fx + 1.5, fy - r - 0.5, fx + 8, fy - r - 4.5, fx + 6, fy - r + 0.8);
+
+        // Head and tail slide between squares, so the snake glides instead of hopping.
+        double t = state == State.PLAYING ? Math.max(0, Math.min(1, 1 - wait / step)) : 1;
+        int n = body.size();
+        double[] p = new double[(n + 1) * 2];
+        for (int i = 0; i < n; i++) {
+            p[i * 2] = X + (body.get(i)[0] + 0.5) * C;
+            p[i * 2 + 1] = Y + (body.get(i)[1] + 0.5) * C;
+        }
+        double nx = p[2], ny = p[3], hx = nx + (p[0] - nx) * t, hy = ny + (p[1] - ny) * t;
+        p[0] = hx;
+        p[1] = hy;
+        double lx = p[n * 2 - 2], ly = p[n * 2 - 1];
+        p[n * 2] = lx + (X + (tail[0] + 0.5) * C - lx) * (1 - t);
+        p[n * 2 + 1] = ly + (Y + (tail[1] + 0.5) * C - ly) * (1 - t);
+        var old = g.g.getTransform();
+        g.g.translate(0, 3);
+        g.stroke(17, 0x30000000, p);
+        g.g.setTransform(old);
+        g.stroke(17, 0x2342B0, p);
+        g.stroke(13, 0x4B72F0, p);
+        g.g.translate(-1.2, -1.8);
+        g.stroke(4, Gfx.alpha(0xFFFFFF, 0.28), p);
+        g.g.setTransform(old);
+        g.ball(hx, hy, 10.5, 0x3E63EA);
+        double cx = hx + dir.dx * 3.5, cy = hy + dir.dy * 3.5;
+        for (int s = -1; s <= 1; s += 2) {
+            g.circle(cx + dir.dy * 5 * s, cy + dir.dx * 5 * s, 3.8, 0xFFFFFF);
+            g.circle(cx + dir.dy * 5 * s + dir.dx * 1.2, cy + dir.dx * 5 * s + dir.dy * 1.2, 2, 0x101828);
+            g.circle(cx + dir.dy * 5 * s + dir.dx - 0.8, cy + dir.dx * 5 * s + dir.dy - 0.8, 0.7, 0xFFFFFF);
         }
     }
 

@@ -99,10 +99,11 @@ final class McHost implements Host {
 
     private static NativeImage crop(NativeImage img, PhoneView.Rect r) {
         double k = r.h() / Phone.H;
-        int x = clamp((int) Math.round(r.x() + (Phone.BEZEL + Camera.VX) * k), img.getWidth() - 1);
-        int y = clamp((int) Math.round(r.y() + (Phone.BEZEL + Camera.VY) * k), img.getHeight() - 1);
-        int w = Math.max(1, Math.min(img.getWidth() - x, (int) Math.round(Camera.VW * k)));
-        int h = Math.max(1, Math.min(img.getHeight() - y, (int) Math.round(Camera.VH * k)));
+        double left = r.x() + (Phone.BEZEL + Camera.VX) * k, top = r.y() + (Phone.BEZEL + Camera.VY) * k;
+        // A phone hanging over the window edge only photographs the part that is on screen.
+        int x = clamp((int) Math.round(left), img.getWidth() - 1), y = clamp((int) Math.round(top), img.getHeight() - 1);
+        int w = Math.max(1, clamp((int) Math.round(left + Camera.VW * k), img.getWidth()) - x);
+        int h = Math.max(1, clamp((int) Math.round(top + Camera.VH * k), img.getHeight()) - y);
         NativeImage out = new NativeImage(w, h, false);
         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) out.setPixel(i, j, img.getPixel(x + i, y + j) | 0xFF000000);
         return out;

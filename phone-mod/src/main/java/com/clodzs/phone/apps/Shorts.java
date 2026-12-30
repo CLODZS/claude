@@ -29,13 +29,14 @@ public final class Shorts extends App {
           }
           if (best) best.play().catch(() => {});
         };
+        addEventListener('scroll', () => { window.__phoneMoved = true; }, true);
         setInterval(() => window.__phoneTick(), 250);
         """;
     private Browser web;
     private boolean paused, noBrowser, touching;
     private double cooldown, volShow, spin;
     /** Bumped on every resume so an old idle shutdown does not fire. */
-    private volatile int visit;
+    private volatile int visit, swipes;
 
     public Shorts() {
         super("shorts", "Shorts");
@@ -107,12 +108,14 @@ public final class Shorts extends App {
         if (!ready() || cooldown > 0) return;
         cooldown = 0.45;
         if (paused) toggle();
-        web.eval("location.href", before -> {
+        int mine = ++swipes;
+        web.eval("window.__phoneMoved = false, location.href", before -> {
             web.flick(next);
             // If the swipe did nothing (page layouts change), try the keyboard shortcut instead.
-            web.later(() -> web.eval("location.href", after -> {
-                if (!before.isEmpty() && before.equals(after)) web.pressKey(next ? "ArrowDown" : "ArrowUp", next ? 40 : 38);
-            }), 900);
+            // Only when nothing moved at all, or a slow computer would skip two videos.
+            web.later(() -> web.eval("window.__phoneMoved ? '' : location.href", after -> {
+                if (mine == swipes && !before.isEmpty() && before.equals(after)) web.pressKey(next ? "ArrowDown" : "ArrowUp", next ? 40 : 38);
+            }), 1500);
         });
     }
 

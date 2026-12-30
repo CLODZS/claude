@@ -77,20 +77,44 @@ public final class FlappyBee extends Game {
 
     @Override
     protected void scene(Gfx g) {
-        g.vgrad(-3, -3, Phone.SW + 6, Phone.SH + 6, 0, 0x6EC1F2, 0xD8F1FB);
-        for (int i = 0; i < 4; i++) {
-            double cx = Math.floorMod((long) (i * 150 - travel * 0.25), 600) - 100;
-            double cy = 110 + i * 63 % 170;
-            g.rrect(cx, cy, 86, 22, 4, 0xCCFFFFFF);
-            g.rrect(cx + 18, cy - 14, 44, 22, 4, 0xCCFFFFFF);
+        g.gradient(new java.awt.geom.Rectangle2D.Double(-3, -3, Phone.SW + 6, Phone.SH + 6), 0, 0, 0, FLOOR, 0x2F8FE0, 0x8FD0F5, 0xFDF3D3);
+        g.glow(270, 130, 130, 0xFFF3B8, 0.8);
+        g.circle(270, 130, 26, 0xFFFBE6);
+        for (int i = 0; i < 5; i++) {
+            double cx = Math.floorMod((long) (i * 137 - travel * 0.22), 620L) - 130, cy = 100 + i * 67 % 210, k = 0.8 + i % 3 * 0.25;
+            g.oval(cx + 40 * k, cy + 10 * k, 58 * k, 15 * k, 0x90FFFFFF);
+            g.circle(cx + 22 * k, cy, 19 * k, 0xD8FFFFFF);
+            g.circle(cx + 48 * k, cy - 8 * k, 25 * k, 0xE8FFFFFF);
+            g.circle(cx + 74 * k, cy + 2 * k, 17 * k, 0xD8FFFFFF);
+        }
+        for (int l = 0; l < 3; l++) {
+            double[] p = new double[62 * 2 + 4];
+            for (int i = 0; i < 62; i++) {
+                double wx = i * 6 + travel * (0.12 + l * 0.16);
+                p[i * 2] = i * 6 - 6;
+                p[i * 2 + 1] = FLOOR - 118 + l * 38 - Math.sin(wx * 0.013 + l * 2) * 24 - Math.sin(wx * 0.031 + l) * 9;
+            }
+            p[124] = 366;
+            p[126] = -6;
+            p[125] = p[127] = FLOOR + 2;
+            int c = new int[]{0x9FCFA8, 0x73B57A, 0x4C9A57}[l];
+            g.polyGrad(0, FLOOR - 130 + l * 38, 0, FLOOR, c, Gfx.mix(c, 0xFFFFFF, 0.25), p);
         }
         for (double[] p : pipes) {
             log(g, p[0], -10, p[1] - HOLE / 2 + 10);
             log(g, p[0], p[1] + HOLE / 2, FLOOR - p[1] - HOLE / 2);
         }
-        g.rect(-3, FLOOR, Phone.SW + 6, 100, 0x8A5A34);
-        g.rect(-3, FLOOR, Phone.SW + 6, 14, 0x6DB34A);
-        for (int i = 0; i < 24; i++) g.rect(i * 18 - travel % 18, FLOOR + 14, 9, 5, 0x5A9A3C);
+        g.vgrad(-3, FLOOR, Phone.SW + 6, 100, 0, 0xA9713F, 0x5E3B1F);
+        for (int i = 0; i < 40; i++) {
+            double bx = Math.floorMod((long) (i * 53 - travel), 380L) - 15;
+            g.rrect(bx, FLOOR + 24 + i * 37 % 56, 6 + i % 3 * 3, 4, 2, i % 2 == 0 ? 0x7C4F2A : 0xBE8650);
+        }
+        g.vgrad(-3, FLOOR, Phone.SW + 6, 15, 0, 0x9BE05F, 0x55A038);
+        for (int i = 0; i < 34; i++) {
+            double bx = i * 12 - travel % 12;
+            g.poly(0x55A038, bx, FLOOR + 14, bx + 9, FLOOR + 14, bx + 4.5, FLOOR + 21);
+            g.poly(0x9BE05F, bx + 2, FLOOR + 1, bx + 7, FLOOR + 1, bx + 6, FLOOR - 5);
+        }
         bee(g, BX, y, 1, Math.max(-0.45, Math.min(1.1, vy / 700)), time);
         if (state == State.PLAYING) {
             g.center(String.valueOf(score), Phone.SW / 2.0 + 1.5, 91.5, 44, Gfx.BOLD, 0x60000000);
@@ -99,11 +123,15 @@ public final class FlappyBee extends Game {
     }
 
     private static void log(Gfx g, double x, double y, double h) {
-        g.rect(x, y, PIPE, h, 0x6B4A2B);
-        g.rect(x + 6, y, 9, h, 0x7F5A36);
-        g.rect(x + 40, y, 7, h, 0x563A20);
-        g.rect(x - 4, y < 0 ? y + h - 18 : y, PIPE + 8, 18, 0xB8905A);
-        g.rect(x + 6, (y < 0 ? y + h - 18 : y) + 5, PIPE - 12, 8, 0x9A7444);
+        java.awt.geom.Rectangle2D.Double body = new java.awt.geom.Rectangle2D.Double(x, y, PIPE, h);
+        g.gradient(body, x, 0, x + PIPE, 0, 0x4A2F18, 0x9A6B3E, 0x7A5230, 0x3B2512);
+        for (int i = 0; i < 5; i++) g.rect(x + 7 + i * 10.5, y, 1.6, h, Gfx.alpha(0x2A1809, 0.45));
+        double cy = y < 0 ? y + h - 20 : y;
+        g.rect(x, y < 0 ? cy - 5 : cy + 20, PIPE, 5, 0x40000000);
+        java.awt.Shape cap = new java.awt.geom.RoundRectangle2D.Double(x - 5, cy, PIPE + 10, 20, 7, 7);
+        g.gradient(cap, x - 5, 0, x + PIPE + 5, 0, 0x9C7139, 0xF0CE93, 0xC99C5E, 0x7F5829);
+        g.outline(x + 6, cy + 5, PIPE - 12, 10, 5, 1.4, Gfx.alpha(0x6B451D, 0.6));
+        g.outline(x + 16, cy + 8, PIPE - 32, 4, 2, 1.2, Gfx.alpha(0x6B451D, 0.6));
     }
 
     private static void bee(Gfx g, double x, double y, double s, double angle, double time) {
@@ -113,13 +141,18 @@ public final class FlappyBee extends Game {
         g.g.scale(s, s);
         g.g.translate(-1, 0);
         double wing = Math.sin(time * 40) * 6;
-        g.rrect(-17, -12, 34, 24, 4, 0xF5B921);
-        g.rect(-9, -12, 6, 24, 0x3A2517);
-        g.rect(2, -12, 5, 24, 0x3A2517);
-        g.rect(-21, -3, 5, 5, 0x3A2517);
-        g.rect(11, -5, 5, 7, 0x20140C);
-        g.rect(13, -5, 2.5, 3, 0xFFFFFF);
-        g.poly(0xD0E8F6FF, -6, -11, 6, -11, 1, -25 - wing, -13, -23 - wing);
+        g.poly(0x2C1A0E, -16, -4, -24, 0, -16, 4);
+        g.poly(0x90D5ECFA, -2, -10, 10, -10, 6, -24 - wing * 0.7, -6, -23 - wing * 0.7);
+        g.vgrad(-17, -12, 34, 24, 8, 0xFFDC5E, 0xE59A0C);
+        g.vgrad(-10, -12, 6.5, 24, 1, 0x4F331F, 0x24140A);
+        g.vgrad(1, -12, 6, 24, 1, 0x4F331F, 0x24140A);
+        g.rrect(-13, -10.5, 26, 4, 2, Gfx.alpha(0xFFFFFF, 0.35));
+        g.circle(12, -2, 4.6, 0xFFFFFF);
+        g.circle(13.2, -1.8, 2.7, 0x1B1009);
+        g.circle(14, -3, 1, 0xFFFFFF);
+        g.circle(10, 5, 2.2, 0xF58A6B);
+        g.stroke(1.6, 0x24140A, 11, -11, 14, -17, 18, -18);
+        g.polyGrad(0, -26, 0, -10, 0xF5FFFFFF, 0xA0BFE3F7, -8, -10, 5, -10, 1, -26 - wing, -14, -24 - wing);
         g.g.setTransform(old);
     }
 

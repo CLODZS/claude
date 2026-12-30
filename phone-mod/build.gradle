@@ -33,10 +33,10 @@ tasks.withType(JavaCompile).configureEach {
     it.options.encoding = 'UTF-8'
 }
 
-// Checks that need no Minecraft: ./gradlew snapshots [-Pcheck=RunnerBot | -Pcheck=ShortsTest -Pbrowser=/path/to/chrome]
+// Checks that need no Minecraft: ./gradlew snapshots [-Ponly=RunnerBot | -Ponly=ShortsTest -Pbrowser=/path/to/chrome]
 tasks.register('snapshots', JavaExec) {
     classpath = sourceSets.gametest.runtimeClasspath
-    mainClass = 'com.clodzs.phone.test.' + (project.findProperty('check') ?: 'Snapshots')
+    mainClass = 'com.clodzs.phone.test.' + (project.findProperty('only') ?: 'Snapshots')
     args layout.buildDirectory.dir('snapshots').get().asFile.path
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'browser', project.findProperty('browser') ?: ''

@@ -25,7 +25,11 @@ public final class Settings extends App {
             d.wallpaper = (int) Math.min(2, (x - 16) / ((Phone.SW - 32) / 3.0)) + (y > 243 ? 3 : 0);
             d.photoWallpaper = "";
         } else if (Gfx.in(x, y, 16, 372, Phone.SW - 32, 50)) d.size = (d.size + 1) % 3;
-        else if (Gfx.in(x, y, 16, 422, Phone.SW - 32, 50)) d.leftSide = !d.leftSide;
+        else if (Gfx.in(x, y, 16, 422, Phone.SW - 32, 50)) {
+            // First tap after dragging puts the phone back to its normal places.
+            if (d.moved) d.moved = d.leftSide = false;
+            else d.leftSide = !d.leftSide;
+        }
         else if (Gfx.in(x, y, 16, 472, Phone.SW - 32, 50)) d.sounds = !d.sounds;
         phone.store.touch();
     }
@@ -49,7 +53,7 @@ public final class Settings extends App {
         }
         g.rrect(16, 372, Phone.SW - 32, 200, 16, Theme.CARD);
         row(g, 397, "Phone size", SIZES[d.size]);
-        row(g, 447, "Hold phone in", d.leftSide ? "Left hand" : "Right hand");
+        row(g, 447, "Hold phone", d.moved ? "Where I dragged it" : d.leftSide ? "Left hand" : "Right hand");
         row(g, 497, "Game sounds", d.sounds ? "On" : "Off");
         row(g, 547, "Shorts plays with", browser);
         for (int i = 1; i < 4; i++) g.rect(32, 372 + i * 50, Phone.SW - 48, 1, 0x38383C);

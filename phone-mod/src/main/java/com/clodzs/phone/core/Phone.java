@@ -64,7 +64,7 @@ public final class Phone {
     private double banner;
     private BufferedImage canvas;
     private Gfx gfx;
-    private final Shape bezel;
+    private final Shape bezel, glass, outside;
 
     public Phone(Host host, Path dir) {
         this.host = host;
@@ -76,6 +76,12 @@ public final class Phone {
         Area ring = new Area(new RoundRectangle2D.Double(0, 0, W, H, 96, 96));
         ring.subtract(new Area(new RoundRectangle2D.Double(BEZEL, BEZEL, SW, SH, RADIUS * 2, RADIUS * 2)));
         bezel = ring;
+        Area inner = new Area(new RoundRectangle2D.Double(3.4, 3.4, W - 6.8, H - 6.8, 89, 89));
+        inner.intersect(ring);
+        glass = inner;
+        Area corners = new Area(new Rectangle2D.Double(-1, -1, W + 2, H + 2));
+        corners.subtract(new Area(new RoundRectangle2D.Double(0.5, 0.5, W - 1, H - 1, 95, 95)));
+        outside = corners;
     }
 
     private void add(App a, List<App> to) {
@@ -333,17 +339,37 @@ public final class Phone {
         g.fillRect(0, 0, w, h);
         g.setComposite(AlphaComposite.SrcOver);
         g.scale(w / (double) W, h / (double) H);
-        // Slightly larger than the glass: the smooth bezel drawn on top hides the hard clip edge.
-        g.clip(new RoundRectangle2D.Double(BEZEL - 3, BEZEL - 3, SW + 6, SH + 6, RADIUS * 2 + 6, RADIUS * 2 + 6));
+        // A plain rectangle: rounded clips make every drawing call several times slower. The shell trims the corners.
+        g.clip(new Rectangle2D.Double(BEZEL - 3, BEZEL - 3, SW + 6, SH + 6));
         g.translate(BEZEL, BEZEL);
         screen();
         g.setTransform(new AffineTransform());
-        g.scale(w / (double) W, h / (double) H);
         g.setClip(null);
-        g.setColor(Gfx.color(0x0B0B0D));
-        g.fill(bezel);
-        gfx.outline(1, 1, W - 2, H - 2, 47, 1.6, 0x4A4A50);
+        g.scale(w / (double) W, h / (double) H);
+        g.setComposite(AlphaComposite.Clear);
+        g.fill(outside);
+        g.setComposite(AlphaComposite.SrcOver);
+        g.setTransform(new AffineTransform());
+        g.drawImage(shell(w, h), 0, 0, null);
         return canvas;
+    }
+
+    private BufferedImage shellImage;
+
+    /** The metal frame never changes, so it is painted once per size. */
+    private BufferedImage shell(int w, int h) {
+        if (shellImage != null && shellImage.getWidth() == w && shellImage.getHeight() == h) return shellImage;
+        shellImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Gfx gfx = new Gfx(shellImage.createGraphics());
+        var g = gfx.g;
+        g.scale(w / (double) W, h / (double) H);
+        // Polished metal rim, then the black glass border.
+        gfx.gradient(bezel, 0, 0, W, H, 0xD9DBE0, 0x6B6E76, 0xB9BCC4, 0x4A4C53, 0xA4A7B0);
+        g.setColor(Gfx.color(0x050506));
+        g.fill(glass);
+        gfx.outline(0.6, 0.6, W - 1.2, H - 1.2, 47.5, 1.2, Gfx.alpha(0xFFFFFF, 0.35));
+        gfx.outline(3.1, 3.1, W - 6.2, H - 6.2, 45, 0.8, 0x2A2B30);
+        return shellImage;
     }
 
     private void publish(BufferedImage img) {
@@ -394,6 +420,11 @@ public final class Phone {
     private void statusBar() {
         Host.Info i = host.info();
         gfx.text(LocalTime.now().format(TIME), 32, 24, 15, Gfx.SEMI, Theme.TEXT);
+        // Grab handle: dragging the top of the phone moves it.
+        gfx.rrect(SW / 2.0 - 40, 11, 80, 24, 12, 0x000000);
+        gfx.circle(SW / 2.0 + 27, 23, 6.5, 0x10131C);
+        gfx.ball(SW / 2.0 + 27, 23, 4, 0x1D2F57);
+        gfx.circle(SW / 2.0 + 25.6, 21.4, 1.2, Gfx.alpha(0xFFFFFF, 0.7));
         int bars = !i.inWorld() ? 0 : i.ping() < 80 ? 4 : i.ping() < 160 ? 3 : i.ping() < 300 ? 2 : 1;
         for (int b = 0; b < 4; b++) {
             gfx.rrect(SW - 54 + b * 6, 28 - b * 3, 4, 3 + b * 3, 1, b < bars ? Theme.TEXT : Gfx.alpha(0xFFFFFF, 0.3));
@@ -404,28 +435,60 @@ public final class Phone {
     private void drawHome() {
         BufferedImage photo = photoWallpaper();
         if (photo != null) gfx.cover(photo, -3, -3, SW + 6, SH + 6, 0);
-        else wallpaper(gfx, store.data.wallpaper, -3, -3, SW + 6, SH + 6);
+        else {
+            // Pixel for pixel, which is far quicker than a scaled draw.
+            BufferedImage wall = wallpaperImage();
+            AffineTransform t = gfx.g.getTransform();
+            gfx.g.setTransform(new AffineTransform());
+            double k = canvas.getHeight() / (double) H;
+            gfx.g.drawImage(wall, (int) Math.floor((BEZEL - 3) * k), (int) Math.floor((BEZEL - 3) * k), null);
+            gfx.g.setTransform(t);
+        }
         Host.Info i = host.info();
-        gfx.rrect(18, 56, SW - 36, 130, 26, Gfx.alpha(0x000000, 0.32));
+        gfx.vgrad(18, 56, SW - 36, 130, 26, Gfx.alpha(0x000000, 0.26), Gfx.alpha(0x000000, 0.42));
+        gfx.outline(18.5, 56.5, SW - 37, 129, 25.5, 1, Gfx.alpha(0xFFFFFF, 0.18));
         gfx.text(LocalTime.now().format(TIME), 36, 96, 44, Gfx.SEMI, Theme.TEXT);
         gfx.text(java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM")), 37, 131, 14, Gfx.SEMI, 0xE8E8EE);
         if (i.inWorld()) {
             gfx.text("Day " + i.day() + "  ·  " + i.x() + ", " + i.y() + ", " + i.z(), 37, 157, 13, Gfx.REGULAR, 0xE8E8EE);
             // Small sun or moon showing the in-game time.
             boolean day = i.minuteOfDay() >= 360 && i.minuteOfDay() < 1140;
-            gfx.circle(SW - 62, 96, 15, day ? Theme.YELLOW : 0xDADDE8);
-            if (!day) gfx.circle(SW - 55, 91, 12, 0x2A2C45);
+            gfx.glow(SW - 62, 96, 32, day ? 0xFFC531 : 0xBFC8FF, 0.55);
+            gfx.ball(SW - 62, 96, 15, day ? 0xFFC928 : 0xD5D9E8);
+            if (!day) {
+                gfx.circle(SW - 66, 92, 3, 0xB3B8CA);
+                gfx.circle(SW - 57, 100, 4, 0xB3B8CA);
+            }
             gfx.center(String.format("%d:%02d", i.minuteOfDay() / 60, i.minuteOfDay() % 60), SW - 62, 131, 13, Gfx.SEMI, Theme.TEXT);
         }
         icons.clear();
         for (int n = 0; n < grid.size(); n++) place(grid.get(n), 20 + n % 4 * 80.6, 210 + n / 4 * 94, true);
-        gfx.rrect(12, SH - 116, SW - 24, 88, 30, Gfx.alpha(0xFFFFFF, 0.22));
+        gfx.vgrad(12, SH - 116, SW - 24, 88, 30, Gfx.alpha(0xFFFFFF, 0.34), Gfx.alpha(0xFFFFFF, 0.16));
+        gfx.outline(12.5, SH - 115.5, SW - 25, 87, 29.5, 1, Gfx.alpha(0xFFFFFF, 0.35));
         double gap = (SW - 24.0) / dock.size();
         for (int n = 0; n < dock.size(); n++) place(dock.get(n), 12 + gap * (n + 0.5) - 30, SH - 102, false);
     }
 
     private BufferedImage wallImage;
     private String wallName = "";
+
+    private BufferedImage builtIn;
+    private String builtInKey = "";
+
+    /** Painted once per size; the detail would be too slow to redraw every frame. */
+    private BufferedImage wallpaperImage() {
+        double s = canvas.getHeight() / (double) H;
+        String key = store.data.wallpaper + "@" + canvas.getHeight();
+        if (!key.equals(builtInKey)) {
+            builtInKey = key;
+            builtIn = new BufferedImage((int) Math.ceil((SW + 6) * s) + 1, (int) Math.ceil((SH + 6) * s) + 1, BufferedImage.TYPE_INT_RGB);
+            Gfx wg = new Gfx(builtIn.createGraphics());
+            wallpaper(wg, store.data.wallpaper, 0, 0, builtIn.getWidth(), builtIn.getHeight());
+            // A touch of shade keeps white text readable on the bright ones.
+            wg.rect(0, 0, builtIn.getWidth(), builtIn.getHeight(), Gfx.alpha(0x000000, 0.14));
+        }
+        return builtIn;
+    }
 
     private BufferedImage photoWallpaper() {
         String name = store.data.photoWallpaper;
@@ -445,7 +508,12 @@ public final class Phone {
 
     private void place(App a, double x, double y, boolean label) {
         icons.add(new Icon(a, x, y));
+        gfx.shadow(x, y + 3, 60, 60, 14, 9, 0.38);
         drawIcon(gfx, a, x, y, 60);
+        if (label) {
+            gfx.center(a.name, x + 30, y + 73, 11.5, Gfx.SEMI, Gfx.alpha(0x000000, 0.6));
+            gfx.center(a.name, x + 30.6, y + 72.6, 11.5, Gfx.SEMI, Gfx.alpha(0x000000, 0.35));
+        }
         if (label) gfx.center(a.name, x + 30, y + 72, 11.5, Gfx.SEMI, Theme.TEXT);
     }
 
@@ -461,29 +529,65 @@ public final class Phone {
             ig.g.setComposite(AlphaComposite.SrcAtop);
             ig.g.scale(px / 60.0, px / 60.0);
             a.icon(ig, 0, 0, 60);
+            // Light from above gives every icon the same slightly raised look.
+            ig.vgrad(0, 0, 60, 30, 0, Gfx.alpha(0xFFFFFF, 0.20), 0x01FFFFFF);
+            ig.vgrad(0, 38, 60, 22, 0, 0x01000000, Gfx.alpha(0x000000, 0.16));
+            ig.outline(0.6, 0.6, 58.8, 58.8, 13.4, 1.2, Gfx.alpha(0xFFFFFF, 0.28));
             return out;
         });
         g.image(img, x, y, s, s);
     }
 
     public static final String[] WALLPAPERS = {"Dusk", "Cherry", "Ocean", "The End", "Nether", "Meadow"};
+    /** Sky top, sky middle, horizon light, far ridge, near ridge, 1 for a starry sky. */
     private static final int[][] WALL = {
-        {0x2B1B5A, 0xB0457B, 0xFFB26B}, {0xFFC7DE, 0xF48FB9, 0x9C4F8B}, {0x0B2A5B, 0x1C7FB8, 0x7FE0D8},
-        {0x08060F, 0x2A1645, 0x7B4FA0}, {0x1E0507, 0x7A1712, 0xF27A21}, {0x4FA3E8, 0xA8DCF5, 0x5FA647}};
+        {0x1B1440, 0x8E3B7E, 0xFFB27A, 0xA0567F, 0x1A1030, 1}, {0xD9689C, 0xF39ABB, 0xFFC7BE, 0xE58DB4, 0x7A2F63, 0},
+        {0x0A2A66, 0x1E86C8, 0xBFF3EE, 0x3FA3C4, 0x062447, 0}, {0x05030C, 0x24103F, 0xB987E0, 0x5B3A86, 0x0B0616, 1},
+        {0x16040A, 0x8C1F14, 0xFFB03A, 0x9C3015, 0x1C0506, 0}, {0x2675CF, 0x6FB2E3, 0xF3DC9A, 0x6FB07A, 0x1F5B34, 0}};
 
     public static void wallpaper(Gfx g, int n, double x, double y, double w, double h) {
         n = Math.floorMod(n, WALL.length);
         int[] c = WALL[n];
-        g.gradient(new Rectangle2D.Double(x, y, w, h), x, y, x, y + h, c);
-        // Blocky hills, drawn once per layer with a fixed pattern.
-        for (int layer = 0; layer < 3; layer++) {
-            int col = Gfx.mix(c[2], c[0], 0.45 + layer * 0.22);
-            double step = w / (9 + layer * 2);
-            for (int i = 0; i * step < w; i++) {
-                double up = Math.round((Math.sin(i * 1.3 + layer * 2 + n) + Math.sin(i * 0.6 + layer)) * 1.5) * step * 0.5;
-                double top = y + h * (0.70 + layer * 0.09) - up;
-                g.rect(x + i * step, top, Math.min(step + 0.6, w - i * step), y + h - top, col);
+        var clip = g.g.getClip();
+        g.g.clip(new Rectangle2D.Double(x, y, w, h));
+        double u = Math.max(w, h * 0.46);
+        g.gradient(new Rectangle2D.Double(x, y, w, h * 0.72), x, y, x, y + h * 0.72, c[0], c[1], c[2]);
+        g.rect(x, y + h * 0.72 - 1, w, h * 0.28 + 1, c[2]);
+        java.util.Random r = new java.util.Random(n * 77 + 5);
+        if (c[5] == 1) {
+            for (int i = 0; i < 90; i++) {
+                double sy = r.nextDouble();
+                g.circle(x + r.nextDouble() * w, y + sy * sy * h * 0.55, u * (0.0012 + r.nextDouble() * 0.0026), Gfx.alpha(0xFFFFFF, (0.25 + r.nextDouble() * 0.7) * (1 - sy * 0.8)));
             }
         }
+        double sx = x + w * 0.68, sunY = y + h * 0.53;
+        g.glow(sx, sunY, u * 0.75, c[2], 0.75);
+        g.glow(sx, sunY, u * 0.22, 0xFFFFFF, 0.8);
+        g.circle(sx, sunY, u * 0.085, Gfx.mix(c[2], 0xFFFFFF, 0.65));
+        // Thin cloud streaks.
+        for (int i = 0; i < 7; i++) {
+            double cw = u * (0.3 + r.nextDouble() * 0.5), cx = x + r.nextDouble() * w, cy = y + h * (0.24 + r.nextDouble() * 0.28);
+            for (int k = 0; k < 4; k++) g.oval(cx + (r.nextDouble() - 0.5) * cw * 0.5, cy + k * u * 0.006, cw * (0.5 - k * 0.08), u * 0.010, Gfx.alpha(0xFFFFFF, 0.055));
+        }
+        // Mountain ridges: layered noise, hazier the further away they are.
+        int layers = 5;
+        for (int l = 0; l < layers; l++) {
+            double t = l / (layers - 1.0), base = h * (0.60 + t * 0.26), amp = h * (0.055 + t * 0.03);
+            double p1 = r.nextDouble() * 9, p2 = r.nextDouble() * 9, p3 = r.nextDouble() * 9;
+            int steps = 160;
+            double[] pts = new double[(steps + 3) * 2];
+            for (int i = 0; i <= steps; i++) {
+                double q = i / (double) steps * w / u;
+                double v = Math.sin(q * 4.1 + p1) + 0.5 * Math.abs(Math.sin(q * 9.3 + p2)) + 0.22 * Math.sin(q * 23 + p3) + 0.10 * Math.sin(q * 61 + p1 * 3);
+                pts[i * 2] = x + w * i / steps;
+                pts[i * 2 + 1] = y + base - amp * v;
+            }
+            pts[steps * 2 + 2] = x + w;
+            pts[steps * 2 + 3] = pts[steps * 2 + 5] = y + h + 1;
+            pts[steps * 2 + 4] = x;
+            int top = Gfx.mix(c[3], c[4], t), low = l == layers - 1 ? Gfx.mix(c[4], 0, 0.35) : Gfx.mix(top, c[2], 0.45 * (1 - t));
+            g.polyGrad(x, y + base - amp * 1.6, x, y + base + h * 0.13, top, low, pts);
+        }
+        g.g.setClip(clip);
     }
 }

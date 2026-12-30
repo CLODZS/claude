@@ -105,7 +105,9 @@ abstract class Game extends App {
         if (state == State.PLAYING) return;
         g.rect(-3, -3, Phone.SW + 6, Phone.SH + 6, 0x80000000);
         double cx = Phone.SW / 2.0;
-        g.rrect(30, 210, Phone.SW - 60, 290, 28, 0xF01C1C1E);
+        g.shadow(30, 216, Phone.SW - 60, 290, 28, 26, 0.5);
+        g.vgrad(30, 210, Phone.SW - 60, 290, 28, 0xF52E2E33, 0xF518181B);
+        g.outline(30.5, 210.5, Phone.SW - 61, 289, 27.5, 1, Gfx.alpha(0xFFFFFF, 0.14));
         if (state == State.OVER) {
             g.center(record && score > 0 ? "New best!" : "Game over", cx, 252, 24, Gfx.BOLD, record && score > 0 ? Theme.YELLOW : Theme.TEXT);
             g.center(String.valueOf(score), cx, 312, 52, Gfx.BOLD, Theme.TEXT);

@@ -34,7 +34,7 @@ import javax.imageio.ImageIO;
 public final class Browser {
     public enum State { OFF, STARTING, READY, FAILED }
 
-    private static final double SHARP = 1.5;
+    private static final double SHARP = 2;
     private final Path profile;
     private final int width, height;
     private final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -250,7 +250,7 @@ public final class Browser {
     public synchronized void stream(boolean on) {
         if (on == streaming) return;
         streaming = on;
-        if (on) send("Page.startScreencast", obj("format", "jpeg", "quality", 72, "maxWidth", (int) (width * SHARP), "maxHeight", (int) (height * SHARP)));
+        if (on) send("Page.startScreencast", obj("format", "jpeg", "quality", 90, "maxWidth", (int) (width * SHARP), "maxHeight", (int) (height * SHARP)));
         else send("Page.stopScreencast", obj());
     }
 
@@ -267,15 +267,19 @@ public final class Browser {
         for (String t : new String[]{"rawKeyDown", "keyUp"}) send("Input.dispatchKeyEvent", obj("type", t, "key", key, "code", key, "windowsVirtualKeyCode", code));
     }
 
-    /** A quick thumb flick up (next video) or down (previous). */
+    /**
+     * A thumb swipe up (next video) or down (previous). It slows down before letting go: a fast release adds momentum,
+     * which can carry the page past two videos when the computer is busy.
+     */
     public void flick(boolean up) {
-        double x = width / 2.0, from = height * (up ? 0.78 : 0.22), to = height * (up ? 0.12 : 0.88);
+        double x = width / 2.0, from = height * (up ? 0.80 : 0.18), to = height * (up ? 0.16 : 0.82);
         touch("touchStart", x, from);
-        for (int i = 1; i <= 8; i++) {
-            double y = from + (to - from) * i / 8;
-            exec.schedule(() -> touch("touchMove", x, y), i * 14L, TimeUnit.MILLISECONDS);
+        int steps = 14;
+        for (int i = 1; i <= steps; i++) {
+            double left = 1 - i / (double) steps, y = from + (to - from) * (1 - left * left * left);
+            exec.schedule(() -> touch("touchMove", x, y), i * 16L, TimeUnit.MILLISECONDS);
         }
-        exec.schedule(() -> touch("touchEnd", 0, 0), 126, TimeUnit.MILLISECONDS);
+        exec.schedule(() -> touch("touchEnd", 0, 0), steps * 16L + 30, TimeUnit.MILLISECONDS);
     }
 
     public void later(Runnable r, long ms) {

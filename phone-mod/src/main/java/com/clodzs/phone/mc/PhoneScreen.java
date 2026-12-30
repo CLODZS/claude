@@ -11,7 +11,8 @@ import net.minecraft.network.chat.Component;
 /** The phone up close: mouse and keyboard go to the phone. */
 public final class PhoneScreen extends Screen {
     private final long opened = System.nanoTime();
-    private boolean pressed;
+    private boolean pressed, moving;
+    private double grabX, grabY;
 
     public PhoneScreen() {
         super(Component.translatable("key.category.pocketphone.keys"));
@@ -63,6 +64,15 @@ public final class PhoneScreen extends Screen {
         if (e.button() != 0) return true;
         double[] p = toPhone(e.x(), e.y());
         if (p[0] < 0 || p[1] < 0 || p[0] > Phone.W || p[1] > Phone.H) return true;
+        // The top bar and the frame move the phone; everything else belongs to the app.
+        if (p[1] < Phone.BEZEL + 34 || p[1] < Phone.H - Phone.BEZEL - 26 && (p[0] < Phone.BEZEL || p[0] > Phone.W - Phone.BEZEL)) {
+            PhoneView.Rect r = PhoneView.screenRect();
+            double gs = minecraft.getWindow().getGuiScale();
+            moving = true;
+            grabX = e.x() * gs - r.x();
+            grabY = e.y() * gs - r.y();
+            return true;
+        }
         pressed = true;
         PhoneClient.phone.press(p[0], p[1]);
         return true;
@@ -70,6 +80,11 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        if (moving) {
+            double gs = minecraft.getWindow().getGuiScale();
+            PhoneView.moveTo(e.x() * gs - grabX, e.y() * gs - grabY);
+            return true;
+        }
         double[] p = toPhone(e.x(), e.y());
         if (pressed) PhoneClient.phone.drag(p[0], p[1]);
         return true;
@@ -77,6 +92,11 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
+        if (moving && e.button() == 0) {
+            moving = false;
+            PhoneClient.phone.run(PhoneClient.phone.store::touch);
+            return true;
+        }
         if (!pressed || e.button() != 0) return true;
         pressed = false;
         double[] p = toPhone(e.x(), e.y());

@@ -19,7 +19,8 @@ public final class PhoneClient implements ClientModInitializer {
     private static final KeyMapping.Category KEYS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("pocketphone", "keys"));
     private static final int NONE = InputConstants.UNKNOWN.getValue();
 
-    public static final KeyMapping TOGGLE = key("toggle", InputConstants.KEY_K);
+    // Minecraft remembers keys by name, so a new default only reaches existing players under a new name.
+    public static final KeyMapping TOGGLE = key("open", InputConstants.KEY_GRAVE);
     public static final KeyMapping HOLD = key("hold", InputConstants.KEY_J);
     public static final KeyMapping NOTE = key("note", InputConstants.KEY_U);
     public static final KeyMapping NEXT = key("shorts_next", InputConstants.KEY_DOWN);

@@ -29,6 +29,8 @@ public final class Snapshots {
     }
 
     static void shot(String name) throws Exception {
+        // Warm up first: the opening frames run before Java has optimised anything.
+        for (int i = 0; i < 60; i++) phone.render(900);
         long t = System.nanoTime();
         for (int i = 0; i < 20; i++) phone.render(900);
         System.out.printf("%-16s %.1f ms per frame%n", name, (System.nanoTime() - t) / 2e7);
@@ -64,6 +66,16 @@ public final class Snapshots {
             if (id.equals("2048")) for (int i = 0; i < 60; i++) {
                 phone.key(new int[]{Keys.LEFT, Keys.DOWN, Keys.RIGHT, Keys.DOWN}[i % 4], false);
                 run(0.12);
+            }
+            if (id.equals("flappy")) for (int i = 0; i < 5; i++) {
+                phone.key(Keys.SPACE, false);
+                run(0.6);
+            }
+            if (id.equals("snake")) {
+                phone.key(Keys.RIGHT, false);
+                run(0.7);
+                phone.key(Keys.UP, false);
+                run(0.25);
             }
             shot(id);
             run(4);
@@ -112,6 +124,12 @@ public final class Snapshots {
             phone.launch(id);
             run(0.5);
             shot(id);
+        }
+        phone.run(phone::home);
+        run(0.5);
+        for (int i = 1; i < 6; i++) {
+            phone.store.data.wallpaper = i;
+            shot("wall" + i);
         }
         phone.launch("clock");
         run(0.5);

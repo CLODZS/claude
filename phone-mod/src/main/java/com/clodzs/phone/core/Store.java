@@ -26,6 +26,9 @@ public final class Store {
         public String photoWallpaper = "";
         public int size = 1;
         public boolean leftSide = false;
+        /** Set once the phone has been dragged somewhere; its centre as a fraction of the window. */
+        public volatile boolean moved = false;
+        public volatile double posX = 0.5, posY = 0.5;
         public boolean sounds = true;
         public int coins = 0;
         public int volume = 60;

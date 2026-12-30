@@ -196,12 +196,15 @@ public final class ConnectFour extends App {
         if (winner == 0 && fall < 0 && !aiTurn()) g.circle(X + (hover + 0.5) * C, Y - 28, 17, Gfx.alpha(DISC[turn], 0.7));
 
         double w = COLS * C, h = ROWS * C;
+        g.shadow(X - 8, Y, w + 16, h + 16, 16, 24, 0.6);
         g.rrect(X - 8, Y - 8, w + 16, h + 16, 16, 0x1C3FAA);
-        g.rrect(X - 5, Y - 5, w + 10, h + 10, 13, 0x2B59D9);
+        g.vgrad(X - 5, Y - 5, w + 10, h + 10, 13, 0x4C7DF7, 0x2149BE);
         var clip = g.g.getClip();
         for (int i = 0; i < board.length; i++) {
             double cx = X + (i % COLS + 0.5) * C, cy = Y + (i / COLS + 0.5) * C;
-            g.circle(cx, cy, 18, 0x0E1C4D);
+            g.circle(cx, cy + 1.5, 19.5, Gfx.alpha(0xFFFFFF, 0.20));
+            g.circle(cx, cy, 19.5, 0x17348F);
+            g.vgrad(cx - 18, cy - 18, 36, 36, 18, 0x070F2E, 0x14265F);
             if (board[i] != 0 && i != fall) disc(g, cx, cy, board[i]);
         }
         if (fall >= 0) {
@@ -218,8 +221,9 @@ public final class ConnectFour extends App {
     }
 
     private static void disc(Gfx g, double x, double y, int who) {
-        g.circle(x, y, 18, DISC[who]);
-        g.ring(x, y, 12.5, 2.5, Gfx.mix(DISC[who], 0, 0.2));
+        g.ball(x, y, 18, DISC[who]);
+        g.ring(x, y, 12.5, 2, Gfx.alpha(0x000000, 0.22));
+        g.ring(x, y + 1, 12.5, 1, Gfx.alpha(0xFFFFFF, 0.30));
     }
 
     @Override

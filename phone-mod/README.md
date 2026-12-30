@@ -5,7 +5,7 @@ A client-side phone for **Minecraft 26.2 (Fabric)**. It works in singleplayer an
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.18 or newer for Minecraft 26.2.
-2. Put **Fabric API** and `pocket-phone-1.0.0+mc26.2.jar` in your `mods` folder.
+2. Put **Fabric API** and `pocket-phone-26.2.jar` in your `mods` folder.
 
 Shorts also needs Chrome, Edge or Brave installed on your computer.
 
@@ -15,14 +15,14 @@ Change them in Options, Controls, Key Binds, Pocket Phone.
 
 | Key | What it does |
 |---|---|
-| K | Open / close the phone |
+| ` (under Esc) | Open / close the phone |
 | J | Hold the phone in your hand while you keep playing |
 | U | New quick note |
 | Up / Down arrow | Previous / next Short while the phone is in your hand |
 | Right arrow | Play / pause the Short while the phone is in your hand |
 | not set | Open Shorts, Rail Rush or Camera directly |
 
-With the phone open: click the bar at the bottom to go home, right-click to go back, Esc to put it away.
+With the phone open: drag the top of it to move it anywhere (it stays there when you hold it too), click the bar at the bottom to go home, right-click to go back, Esc to put it away.
 
 ## Apps
 

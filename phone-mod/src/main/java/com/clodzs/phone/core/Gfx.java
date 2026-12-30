@@ -138,6 +138,40 @@ public final class Gfx {
         return s;
     }
 
+    /** Polygon with a colour fade from one point to another. */
+    public void polyGrad(double x0, double y0, double x1, double y1, int from, int to, double... p) {
+        if (Math.abs(x0 - x1) + Math.abs(y0 - y1) < 0.5) poly(from, p);
+        else gradient(path(true, p), x0, y0, x1, y1, from, to);
+    }
+
+    /** Soft round light. */
+    public void glow(double cx, double cy, double r, int c, double strength) {
+        g.setPaint(new java.awt.RadialGradientPaint((float) cx, (float) cy, (float) r, new float[]{0, 0.35f, 1},
+            new Color[]{color(alpha(c, strength)), color(alpha(c, strength * 0.42)), new Color(c >> 16 & 255, c >> 8 & 255, c & 255, 0)}));
+        g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
+    }
+
+    /** Shiny sphere or disc, lit from the top left. */
+    public void ball(double cx, double cy, double r, int c) {
+        if (r < 0.6) return;
+        if (r < 4.5) {
+            circle(cx, cy, r, c);
+            return;
+        }
+        g.setPaint(new java.awt.RadialGradientPaint((float) (cx - r * 0.3), (float) (cy - r * 0.4), (float) (r * 1.5), new float[]{0, 0.55f, 1},
+            new Color[]{color(mix(c, 0xFFFFFF, 0.45)), color(c), color(mix(c, 0, 0.4))}));
+        g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
+    }
+
+    /** Cheap blurred drop shadow for rounded boxes. */
+    public void shadow(double x, double y, double w, double h, double r, double blur, double strength) {
+        int n = 5;
+        for (int i = 0; i < n; i++) {
+            double s = blur * (1 - 2.0 * i / (n - 1)) * 0.5;
+            rrect(x - s, y - s, w + 2 * s, h + 2 * s, Math.max(1, r + s), alpha(0x000000, strength / n));
+        }
+    }
+
     public void image(BufferedImage img, double x, double y, double w, double h) {
         var old = g.getTransform();
         g.translate(x, y);
@@ -229,7 +263,8 @@ public final class Gfx {
 
     /** Pill button centred at cx, cy. */
     public void button(String s, double cx, double cy, double w, double h, int bg, int fg) {
-        rrect(cx - w / 2, cy - h / 2, w, h, h / 2, bg);
+        vgrad(cx - w / 2, cy - h / 2, w, h, h / 2, mix(bg, 0xFFFFFF, 0.16), mix(bg, 0, 0.10));
+        outline(cx - w / 2 + 0.5, cy - h / 2 + 0.5, w - 1, h - 1, h / 2 - 0.5, 1, alpha(0xFFFFFF, 0.18));
         center(s, cx, cy, h * 0.36, SEMI, fg);
     }
 
