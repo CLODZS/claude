@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "pocketphone",
+  "version": "${version}",
+  "name": "Pocket Phone",
+  "description": "A phone you can open anywhere: games, notes, YouTube Shorts, camera and more.",
+  "authors": ["CLODZS"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": { "client": ["com.clodzs.phone.mc.PhoneClient"] },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

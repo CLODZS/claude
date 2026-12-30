@@ -1,0 +1,48 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+version = "${project.mod_version}+mc${project.minecraft_version}"
+group = 'com.clodzs'
+base { archivesName = 'pocket-phone' }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+// Launches a real game client and drives the phone: ./gradlew runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'pocketphone-test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = 'UTF-8'
+}
+
+// Checks that need no Minecraft: ./gradlew snapshots [-Pcheck=RunnerBot | -Pcheck=ShortsTest -Pbrowser=/path/to/chrome]
+tasks.register('snapshots', JavaExec) {
+    classpath = sourceSets.gametest.runtimeClasspath
+    mainClass = 'com.clodzs.phone.test.' + (project.findProperty('check') ?: 'Snapshots')
+    args layout.buildDirectory.dir('snapshots').get().asFile.path
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'browser', project.findProperty('browser') ?: ''
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}

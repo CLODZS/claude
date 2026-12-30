@@ -1,0 +1,6 @@
+.gradle/
+remappedSrc/
+build/
+run/
+*.class
+.idea/
