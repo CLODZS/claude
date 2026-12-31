@@ -8,6 +8,7 @@
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": { "client": ["com.clodzs.phone.mc.PhoneClient"] },
+  "mixins": ["pocketphone.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.0",
     "minecraft": "~26.2",

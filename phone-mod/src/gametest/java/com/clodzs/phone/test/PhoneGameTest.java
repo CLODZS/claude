@@ -32,6 +32,59 @@ public final class PhoneGameTest implements FabricClientGameTest {
         return c.computeOnClient(mc -> mc.gui.screen() instanceof PhoneScreen);
     }
 
+    private int slot() {
+        return c.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+    }
+
+    private String video() {
+        try {
+            var web = (com.clodzs.phone.web.Browser) RunnerBot.get(PhoneClient.phone.app("shorts"), "web");
+            return ShortsTest.eval(web, "location.hash");
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Needs a browser: set POCKETPHONE_TEST_BROWSER to its path. */
+    private void shorts() {
+        c.getInput().scroll(-1);
+        c.waitTicks(2);
+        check(slot() == 1, "without the phone the wheel changes the hotbar slot");
+        String browser = System.getenv("POCKETPHONE_TEST_BROWSER");
+        if (browser == null) return;
+        try {
+            var page = Files.createTempFile("feed", ".html");
+            Files.writeString(page, ShortsTest.PAGE);
+            System.setProperty("pocketphone.shortsUrl", page.toUri().toString());
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+        System.setProperty("pocketphone.browserArgs", "--no-sandbox");
+        PhoneClient.phone.store.data.browserPath = browser;
+        PhoneClient.phone.store.data.moved = false;
+        c.getInput().pressKey(PhoneClient.HOLD);
+        PhoneClient.phone.launch("shorts");
+        c.waitTicks(100);
+        double from = c.computeOnClient(mc -> mc.player.getZ());
+        c.getInput().holdKey(o -> o.keyUp);
+        c.getInput().scroll(-1);
+        c.waitTicks(40);
+        check(video().equals("#1") && slot() == 1, "holding Shorts, the wheel plays the next video and leaves the hotbar alone " + video() + " " + slot());
+        c.takeScreenshot("9-shorts-walking");
+        c.getInput().releaseKey(o -> o.keyUp);
+        check(Math.abs(c.computeOnClient(mc -> mc.player.getZ()) - from) > 3, "you can walk at the same time");
+        c.getInput().scroll(1);
+        c.waitTicks(40);
+        check(!video().equals("#1") && slot() == 1, "scrolling up goes back a video");
+        c.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+        c.getInput().scroll(-1);
+        c.waitTicks(5);
+        c.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+        check(slot() == 2, "with Left Alt the wheel changes the hotbar slot");
+        PhoneClient.phone.run(PhoneClient.phone::home);
+        c.waitTicks(5);
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         c = context;
@@ -112,6 +165,7 @@ public final class PhoneGameTest implements FabricClientGameTest {
             c.getInput().pressKey(PhoneClient.HOLD);
             c.waitTicks(5);
             check(PhoneClient.phone.mode() == Phone.Mode.HIDDEN, "J puts it away");
+            shorts();
         }
         System.out.println("[phone test] all passed");
     }

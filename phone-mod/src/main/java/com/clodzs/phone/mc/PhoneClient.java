@@ -20,7 +20,7 @@ public final class PhoneClient implements ClientModInitializer {
     private static final int NONE = InputConstants.UNKNOWN.getValue();
 
     // Minecraft remembers keys by name, so a new default only reaches existing players under a new name.
-    public static final KeyMapping TOGGLE = key("open", InputConstants.KEY_GRAVE);
+    public static final KeyMapping TOGGLE = key("open_phone", InputConstants.KEY_Z);
     public static final KeyMapping HOLD = key("hold", InputConstants.KEY_J);
     public static final KeyMapping NOTE = key("note", InputConstants.KEY_U);
     public static final KeyMapping NEXT = key("shorts_next", InputConstants.KEY_DOWN);
@@ -72,10 +72,24 @@ public final class PhoneClient implements ClientModInitializer {
         while (SHORTS.consumeClick()) launch(mc, "shorts");
         while (GAME.consumeClick()) launch(mc, "railrush");
         while (CAMERA.consumeClick()) launch(mc, "camera");
-        boolean watching = phone.mode() == Phone.Mode.HELD && phone.currentApp().equals("shorts");
+        boolean watching = watching();
         while (NEXT.consumeClick()) if (watching) phone.run(() -> shorts().step(true));
         while (PREVIOUS.consumeClick()) if (watching) phone.run(() -> shorts().step(false));
         while (PLAY.consumeClick()) if (watching) phone.run(() -> shorts().toggle());
+    }
+
+    private static boolean watching() {
+        return phone != null && phone.mode() == Phone.Mode.HELD && phone.currentApp().equals("shorts");
+    }
+
+    /** Mouse wheel while playing. Returns true when Shorts used it, so the hotbar should not. */
+    public static boolean scrollHeld(double amount) {
+        Minecraft mc = Minecraft.getInstance();
+        if (amount == 0 || !watching() || mc.player == null || mc.gui.screen() != null || mc.gui.overlay() != null) return false;
+        // Left Alt gives the wheel back to the hotbar.
+        if (InputConstants.isKeyDown(mc.getWindow(), InputConstants.KEY_LALT)) return false;
+        phone.run(() -> shorts().step(amount < 0));
+        return true;
     }
 
     private static Shorts shorts() {

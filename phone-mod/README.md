@@ -15,9 +15,10 @@ Change them in Options, Controls, Key Binds, Pocket Phone.
 
 | Key | What it does |
 |---|---|
-| ` (under Esc) | Open / close the phone |
+| Z | Open / close the phone |
 | J | Hold the phone in your hand while you keep playing |
 | U | New quick note |
+| Scroll wheel | Next / previous Short while the phone is in your hand (hold Left Alt to scroll the hotbar instead) |
 | Up / Down arrow | Previous / next Short while the phone is in your hand |
 | Right arrow | Play / pause the Short while the phone is in your hand |
 | not set | Open Shorts, Rail Rush or Camera directly |
