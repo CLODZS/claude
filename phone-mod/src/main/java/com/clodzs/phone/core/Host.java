@@ -26,6 +26,12 @@ public interface Host {
 
     void selfie(boolean on);
 
+    /** The phone's main keys, for example "Z, J, U". */
+    String keys();
+
+    /** Moves phone keys that clash with other ones. */
+    void fixKeys();
+
     void copy(String text);
 
     void paste(java.util.function.Consumer<String> result);

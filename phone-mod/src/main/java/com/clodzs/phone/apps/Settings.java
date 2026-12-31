@@ -31,6 +31,7 @@ public final class Settings extends App {
             else d.leftSide = !d.leftSide;
         }
         else if (Gfx.in(x, y, 16, 472, Phone.SW - 32, 50)) d.sounds = !d.sounds;
+        else if (Gfx.in(x, y, 16, 572, Phone.SW - 32, 50)) phone.host.fixKeys();
         phone.store.touch();
     }
 
@@ -51,13 +52,14 @@ public final class Settings extends App {
             g.outline(x + 5, y, cw - 10, 78, 10, on ? 3 : 1.2, on ? Theme.BLUE : 0x3A3A3E);
             g.center(Phone.WALLPAPERS[i], x + cw / 2, y + 90, 11.5, Gfx.SEMI, on ? Theme.TEXT : Theme.DIM);
         }
-        g.rrect(16, 372, Phone.SW - 32, 200, 16, Theme.CARD);
+        g.rrect(16, 372, Phone.SW - 32, 250, 16, Theme.CARD);
         row(g, 397, "Phone size", SIZES[d.size]);
         row(g, 447, "Hold phone", d.moved ? "Where I dragged it" : d.leftSide ? "Left hand" : "Right hand");
         row(g, 497, "Game sounds", d.sounds ? "On" : "Off");
         row(g, 547, "Shorts plays with", browser);
-        for (int i = 1; i < 4; i++) g.rect(32, 372 + i * 50, Phone.SW - 48, 1, 0x38383C);
-        g.paragraph("Change the phone's keys in Options, Controls, Key Binds, under Pocket Phone.", Phone.SW / 2.0, 604, 270, 13, Theme.DIM, true);
+        row(g, 597, "Open, hold, note keys", phone.host.keys());
+        for (int i = 1; i < 5; i++) g.rect(32, 372 + i * 50, Phone.SW - 48, 1, 0x38383C);
+        g.paragraph("Tap the keys to move any that clash with other mods, or pick your own in Options, Controls, Key Binds.", Phone.SW / 2.0, 652, 270, 13, Theme.DIM, true);
     }
 
     private static void row(Gfx g, double y, String name, String value) {

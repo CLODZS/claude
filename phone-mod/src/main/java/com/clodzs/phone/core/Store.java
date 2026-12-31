@@ -33,6 +33,8 @@ public final class Store {
         public int coins = 0;
         public int volume = 60;
         public String browserPath = "";
+        /** The phone's keys as the clash check last left them, so a key the player changes afterwards is recognised. */
+        public volatile Map<String, String> keys = new TreeMap<>();
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -60,6 +62,7 @@ public final class Store {
         if (data.best == null) data.best = new TreeMap<>();
         if (data.photoWallpaper == null) data.photoWallpaper = "";
         if (data.browserPath == null) data.browserPath = "";
+        if (data.keys == null) data.keys = new TreeMap<>();
     }
 
     public void touch() {

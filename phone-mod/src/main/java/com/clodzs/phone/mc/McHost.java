@@ -24,8 +24,10 @@ final class McHost implements Host {
     private volatile Info info = Info.NONE;
     private volatile Shot shot;
     private boolean selfie;
+    private volatile String keys = "";
 
     void tick() {
+        keys = PhoneClient.name(PhoneClient.TOGGLE) + ", " + PhoneClient.name(PhoneClient.HOLD) + ", " + PhoneClient.name(PhoneClient.NOTE);
         var level = mc.level;
         var player = mc.player;
         if (level == null || player == null) {
@@ -127,6 +129,20 @@ final class McHost implements Host {
             if (on) mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             else if (selfie) mc.options.setCameraType(CameraType.FIRST_PERSON);
             selfie = on;
+        });
+    }
+
+    @Override
+    public String keys() {
+        return keys;
+    }
+
+    @Override
+    public void fixKeys() {
+        mc.execute(() -> {
+            PhoneClient.fixKeys(mc, true);
+            notify("Phone keys checked", "Open, hold, note: " + PhoneClient.name(PhoneClient.TOGGLE) + ", "
+                + PhoneClient.name(PhoneClient.HOLD) + ", " + PhoneClient.name(PhoneClient.NOTE));
         });
     }
 

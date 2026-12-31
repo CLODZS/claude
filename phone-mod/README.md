@@ -11,6 +11,8 @@ Shorts also needs Chrome, Edge or Brave installed on your computer.
 
 ## Keys
 
+When you join a world, the phone checks its keys against every other key in use, including Litematica's and other MaLiLib mods', and moves its own if they clash. It never changes other keys, and it leaves a key alone once you have picked it yourself. To check again, tap the keys in the phone's Settings.
+
 Change them in Options, Controls, Key Binds, Pocket Phone.
 
 | Key | What it does |
@@ -18,7 +20,7 @@ Change them in Options, Controls, Key Binds, Pocket Phone.
 | Z | Open / close the phone |
 | J | Hold the phone in your hand while you keep playing |
 | U | New quick note |
-| Scroll wheel | Next / previous Short while the phone is in your hand (hold Left Alt to scroll the hotbar instead) |
+| Scroll wheel | Next / previous Short while the phone is in your hand (hold Left Alt to scroll the hotbar instead; Litematica's own wheel actions still work) |
 | Up / Down arrow | Previous / next Short while the phone is in your hand |
 | Right arrow | Play / pause the Short while the phone is in your hand |
 | not set | Open Shorts, Rail Rush or Camera directly |

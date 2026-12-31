@@ -17,6 +17,8 @@ public final class Snapshots {
         public void takePhoto(Path f, Runnable d) { d.run(); }
         public void look(double x, double y) {}
         public void selfie(boolean on) {}
+        public String keys() { return "Z, J, U"; }
+        public void fixKeys() {}
         public void copy(String t) { clip = t; }
         public void paste(Consumer<String> r) { r.accept(clip); }
     }

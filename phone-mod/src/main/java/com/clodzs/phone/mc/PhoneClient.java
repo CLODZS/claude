@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PhoneClient implements ClientModInitializer {
@@ -33,7 +34,11 @@ public final class PhoneClient implements ClientModInitializer {
     /** Keys that also work while the phone is open. */
     static final List<KeyMapping> CLOSERS = List.of(TOGGLE, HOLD);
 
+    static final List<KeyMapping> ARROWS = List.of(NEXT, PREVIOUS, PLAY);
+    static final List<KeyMapping> ALL = List.of(TOGGLE, HOLD, NOTE, NEXT, PREVIOUS, PLAY, SHORTS, GAME, CAMERA);
+
     public static Phone phone;
+    private static boolean checkedKeys;
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.pocketphone." + name, code, KEYS);
@@ -43,7 +48,7 @@ public final class PhoneClient implements ClientModInitializer {
     public void onInitializeClient() {
         // The phone draws with Java2D off screen and must never touch the real desktop.
         System.setProperty("java.awt.headless", "true");
-        for (KeyMapping k : List.of(TOGGLE, HOLD, NOTE, NEXT, PREVIOUS, PLAY, SHORTS, GAME, CAMERA)) KeyMappingHelper.registerKeyMapping(k);
+        for (KeyMapping k : ALL) KeyMappingHelper.registerKeyMapping(k);
         McHost host = new McHost();
         phone = new Phone(host, FabricLoader.getInstance().getConfigDir().resolve("pocketphone"));
         phone.start();
@@ -61,7 +66,13 @@ public final class PhoneClient implements ClientModInitializer {
     private static void keys(Minecraft mc) {
         if (mc.level == null) {
             if (phone.mode() != Phone.Mode.HIDDEN) phone.setMode(Phone.Mode.HIDDEN);
+            checkedKeys = false;
             return;
+        }
+        // On joining a world: by then every mod has loaded its keys.
+        if (!checkedKeys && mc.player != null) {
+            checkedKeys = true;
+            fixKeys(mc, false);
         }
         while (TOGGLE.consumeClick()) open(mc);
         while (HOLD.consumeClick()) phone.setMode(phone.mode() == Phone.Mode.HELD ? Phone.Mode.HIDDEN : Phone.Mode.HELD);
@@ -76,6 +87,18 @@ public final class PhoneClient implements ClientModInitializer {
         while (NEXT.consumeClick()) if (watching) phone.run(() -> shorts().step(true));
         while (PREVIOUS.consumeClick()) if (watching) phone.run(() -> shorts().step(false));
         while (PLAY.consumeClick()) if (watching) phone.run(() -> shorts().toggle());
+    }
+
+    /** Tells the player only when something changed, or when they asked for the check. */
+    static void fixKeys(Minecraft mc, boolean asked) {
+        boolean moved = !KeyClashes.fix(mc, asked).isEmpty();
+        if (mc.player == null || !moved && !asked) return;
+        mc.player.sendSystemMessage(Component.literal((moved ? "Pocket Phone moved its keys so they don't clash with your other ones. " : "Pocket Phone keys don't clash with anything. ")
+            + "Open: " + name(TOGGLE) + ", hold in hand: " + name(HOLD) + ", quick note: " + name(NOTE)));
+    }
+
+    static String name(KeyMapping k) {
+        return k.isUnbound() ? "none" : k.getTranslatedKeyMessage().getString();
     }
 
     private static boolean watching() {

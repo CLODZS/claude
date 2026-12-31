@@ -12,6 +12,11 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
+// Also try it next to other mods: put their jars in a folder and add -PwithMods=/path/to/folder
+if (project.hasProperty('withMods')) {
+    dependencies { runtimeOnly fileTree(dir: project.property('withMods'), include: '*.jar') }
+}
+
 // Launches a real game client and drives the phone: ./gradlew runClientGameTest
 fabricApi {
     configureTests {

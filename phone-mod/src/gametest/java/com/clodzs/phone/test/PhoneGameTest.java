@@ -4,10 +4,12 @@ import com.clodzs.phone.core.Keys;
 import com.clodzs.phone.core.Phone;
 import com.clodzs.phone.mc.PhoneClient;
 import com.clodzs.phone.mc.PhoneScreen;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Files;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 
 /** Uses the phone inside a real Minecraft client, through the real keybinds and mouse. */
 public final class PhoneGameTest implements FabricClientGameTest {
@@ -76,13 +78,101 @@ public final class PhoneGameTest implements FabricClientGameTest {
         c.getInput().scroll(1);
         c.waitTicks(40);
         check(!video().equals("#1") && slot() == 1, "scrolling up goes back a video");
-        c.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+        c.getInput().holdKey(InputConstants.KEY_LALT);
         c.getInput().scroll(-1);
         c.waitTicks(5);
-        c.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+        c.getInput().releaseKey(InputConstants.KEY_LALT);
         check(slot() == 2, "with Left Alt the wheel changes the hotbar slot");
+        if (litematica()) litematicaWheel();
         PhoneClient.phone.run(PhoneClient.phone::home);
         c.waitTicks(5);
+    }
+
+    private static boolean litematica() {
+        return FabricLoader.getInstance().isModLoaded("litematica");
+    }
+
+    private String key(KeyMapping k) {
+        return c.computeOnClient(mc -> k.saveString().replace("key.keyboard.", ""));
+    }
+
+    private void bind(KeyMapping k, int code) {
+        c.runOnClient(mc -> {
+            k.setKey(InputConstants.Type.KEYSYM.getOrCreate(code));
+            KeyMapping.resetMapping();
+        });
+    }
+
+    /** With the real Litematica installed: its wheel actions must keep working while Shorts is in the hand. */
+    private void litematicaWheel() {
+        String mode = toolMode(), video = video();
+        int slot = slot();
+        c.getInput().holdKey(InputConstants.KEY_LCONTROL);
+        c.waitTicks(2);
+        c.getInput().scroll(-1);
+        c.waitTicks(30);
+        c.getInput().releaseKey(InputConstants.KEY_LCONTROL);
+        check(!toolMode().equals(mode) && video().equals(video) && slot() == slot, "Ctrl + wheel with the stick still changes Litematica's mode: " + mode + " to " + toolMode());
+        c.getInput().scroll(-1);
+        c.waitTicks(40);
+        check(!video().equals(video) && slot() == slot, "the plain wheel still plays the next video with the stick in hand");
+    }
+
+    private String toolMode() {
+        return c.computeOnClient(mc -> {
+            try {
+                return Class.forName("fi.dy.masa.litematica.data.DataManager").getMethod("getToolMode").invoke(null).toString();
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    /** Changes one of Litematica's own keys, the way its settings screen does. */
+    private void bindLitematica(String field, String keys) {
+        c.runOnClient(mc -> {
+            try {
+                Object hotkey = Class.forName("fi.dy.masa.litematica.config.Hotkeys").getField(field).get(null);
+                Class.forName("fi.dy.masa.malilib.hotkeys.IHotkey").getMethod("setValueFromString", String.class).invoke(hotkey, keys);
+                // Joining a world reads the saved file again, so save like the settings screen does.
+                Class<?> configs = Class.forName("fi.dy.masa.malilib.config.ConfigManager");
+                configs.getMethod("saveAllConfigs").invoke(configs.getMethod("getInstance").invoke(null));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    /** Sets up clashes between two worlds; joining the second one must sort them out. */
+    private void clashes(KeyMapping friends) {
+        check(key(PhoneClient.TOGGLE).equals("z") && key(PhoneClient.HOLD).equals("j") && key(PhoneClient.NOTE).equals("u"), "keys that clash with nothing stay put");
+        bind(friends, InputConstants.KEY_J);
+        if (litematica()) {
+            bindLitematica("OPEN_GUI_MAIN_MENU", "Z");
+            bindLitematica("OPEN_GUI_MATERIAL_LIST", "M,Y");
+        }
+        // A clash the player chose: the inventory key.
+        bind(PhoneClient.NOTE, InputConstants.KEY_E);
+        try (var world = c.worldBuilder().create()) {
+            c.waitTicks(40);
+            c.takeScreenshot("10-keys-moved");
+            check(key(friends).equals("j"), "the other key is never touched");
+            // Z and Y belong to Litematica now, so its next free one is H; without Litematica Z stays.
+            check(key(PhoneClient.TOGGLE).equals(litematica() ? "h" : "z"), "open key avoids Litematica's keys: " + key(PhoneClient.TOGGLE));
+            check(key(PhoneClient.HOLD).equals(litematica() ? "n" : "y"), "hold key moved off a used key: " + key(PhoneClient.HOLD));
+            check(key(PhoneClient.NOTE).equals("e"), "a key the player picked is left alone");
+            c.getInput().pressKey(PhoneClient.TOGGLE);
+            c.waitTicks(15);
+            check(open(), "the moved key opens the phone");
+            PhoneClient.phone.launch("settings");
+            c.waitTicks(15);
+            c.takeScreenshot("11-settings");
+            click(Phone.SW / 2.0, 597);
+            check(!key(PhoneClient.NOTE).equals("e"), "tapping the keys in Settings fixes that one too: " + key(PhoneClient.NOTE));
+            c.getInput().pressKey(Keys.ESCAPE);
+            c.waitTicks(5);
+            c.takeScreenshot("12-keys-checked");
+        }
     }
 
     @Override
@@ -165,8 +255,12 @@ public final class PhoneGameTest implements FabricClientGameTest {
             c.getInput().pressKey(PhoneClient.HOLD);
             c.waitTicks(5);
             check(PhoneClient.phone.mode() == Phone.Mode.HIDDEN, "J puts it away");
+            if (litematica()) {
+                world.getServer().runCommand("item replace entity @a hotbar.2 with stick");
+            }
             shorts();
         }
+        clashes(c.computeOnClient(mc -> mc.options.keyFriends));
         System.out.println("[phone test] all passed");
     }
 }
